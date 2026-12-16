@@ -47,7 +47,7 @@ spec:
     environment {
         TF_TOKEN_app_terraform_io = credentials('hcp-terraform-token')
         TF_VAR_hcloud_token       = credentials('hcloud_token')
-        SLACK_CHANNEL             = 'C0ACD830SBC'
+        // SLACK_CHANNEL          = 'C0ACD830SBC'  // re-enable with slackSend
     }
 
     stages {
@@ -126,27 +126,30 @@ EOF
             }
         }
 
-        stage('Slack Approval') {
+        stage('Approval') {
             when {
                 not { equals expected: 'No changes detected', actual: env.TF_SUMMARY }
             }
             steps {
-                slackSend(
-                    channel: env.SLACK_CHANNEL,
-                    color: 'warning',
-                    message: "⏳ *Hetzner Infrastructure Change Pending Approval*\n*Build:* #${env.BUILD_NUMBER}\n*Branch:* ${env.GIT_BRANCH}\n*Plan:* ${env.TF_SUMMARY}\n\n*Resources:*\n${env.TF_CHANGES}\n\n*💰 Cost Estimate:*\n${env.TF_COST}\n\n👉 <${env.BUILD_URL}input|Approve or Reject>"
-                )
+                // Slack disabled for now (plugin not installed). Re-enable by restoring slackSend here.
+                // slackSend(
+                //     channel: env.SLACK_CHANNEL,
+                //     color: 'warning',
+                //     message: "⏳ *Hetzner Infrastructure Change Pending Approval*\n*Build:* #${env.BUILD_NUMBER}\n*Branch:* ${env.GIT_BRANCH}\n*Plan:* ${env.TF_SUMMARY}\n\n*Resources:*\n${env.TF_CHANGES}\n\n*💰 Cost Estimate:*\n${env.TF_COST}\n\n👉 <${env.BUILD_URL}input|Approve or Reject>"
+                // )
+                echo "Pending approval: ${env.TF_SUMMARY}\nResources:\n${env.TF_CHANGES}\nCost estimate:\n${env.TF_COST}\nApprove or reject at: ${env.BUILD_URL}input"
                 script {
                     try {
                         timeout(time: 30, unit: 'MINUTES') {
                             input message: "Terraform will apply: ${env.TF_SUMMARY}", ok: 'Approve'
                         }
                     } catch (err) {
-                        slackSend(
-                            channel: env.SLACK_CHANNEL,
-                            color: 'danger',
-                            message: "🚫 *Hetzner Deployment Rejected*\n*Build:* #${env.BUILD_NUMBER}\n*Plan was:* ${env.TF_SUMMARY}\n*Rejected by:* ${err.getCauses()[0]?.getUser()?.toString() ?: 'timeout/unknown'}"
-                        )
+                        // slackSend(
+                        //     channel: env.SLACK_CHANNEL,
+                        //     color: 'danger',
+                        //     message: "🚫 *Hetzner Deployment Rejected*\n*Build:* #${env.BUILD_NUMBER}\n*Plan was:* ${env.TF_SUMMARY}\n*Rejected by:* ${err.getCauses()[0]?.getUser()?.toString() ?: 'timeout/unknown'}"
+                        // )
+                        echo "Deployment rejected or timed out. Plan was: ${env.TF_SUMMARY}"
                         currentBuild.result = 'ABORTED'
                         error("Deployment rejected")
                     }
@@ -302,12 +305,14 @@ EOF
             deleteDir()
         }
         success {
-            slackSend(channel: env.SLACK_CHANNEL, color: 'good',
-                message: "✅ *Hetzner Deployment Successful*\n*Build:* #${env.BUILD_NUMBER}\n*Status:* ${env.TF_SUMMARY}\n*Link:* ${env.BUILD_URL}")
+            // slackSend(channel: env.SLACK_CHANNEL, color: 'good',
+            //     message: "✅ *Hetzner Deployment Successful*\n*Build:* #${env.BUILD_NUMBER}\n*Status:* ${env.TF_SUMMARY}\n*Link:* ${env.BUILD_URL}")
+            echo "Hetzner deployment successful: ${env.TF_SUMMARY}"
         }
         failure {
-            slackSend(channel: env.SLACK_CHANNEL, color: 'danger',
-                message: "❌ *Hetzner Deployment Failed*\n*Build:* #${env.BUILD_NUMBER}\n*Error:* Check logs: ${env.BUILD_URL}")
+            // slackSend(channel: env.SLACK_CHANNEL, color: 'danger',
+            //     message: "❌ *Hetzner Deployment Failed*\n*Build:* #${env.BUILD_NUMBER}\n*Error:* Check logs: ${env.BUILD_URL}")
+            echo "Hetzner deployment failed. Check the console log: ${env.BUILD_URL}"
         }
     }
 }
