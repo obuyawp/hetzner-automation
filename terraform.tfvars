@@ -11,4 +11,15 @@ servers = {
       requested_by = "zach"
     }
   }
+
+  oneacrefind_db_prod = {
+    name      = "oneacrefind-db-prod"
+    profile   = "cpx22" # 2 vCPU, 4 GB, 80 GB, EUR 16.49/mo
+    location  = "hel1"
+    volume_gb = 0
+    labels = {
+      app  = "oneacrefind"
+      role = "database"
+    }
+  }
 }
