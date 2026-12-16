@@ -56,6 +56,7 @@ Scripts are in `scripts/ops/`:
 - `install_netbird.sh`
 - `install_wazuh.sh`
 - `install_tenable.sh`
+- `install_postgres.sh`
 - `run_hardening.sh`
 - `run_post_provision.sh`
 - `CIS_Ubuntu_Hardening_Benchmarks.sh` (paste your full hardening script here)
@@ -79,6 +80,7 @@ Set secrets in Jenkins credentials or secure env injection:
 - `TF_VAR_hcloud_token`
 - `NETBIRD_SETUP_KEY`
 - `TENABLE_KEY`
+- `POSTGRES_APP_PASSWORD` (only when `RUN_POSTGRES=true`)
 - `server_admin_login` (type: Username with password)
 
 ## 5. Jenkins credential IDs for post-provision stage
@@ -88,6 +90,7 @@ The pipeline stage `Post-Provision Configure Servers` expects:
 - `server_admin_login` (type: Username with password)
 - `NETBIRD_SETUP_KEY` (type: Secret text)
 - `TENABLE_KEY` (type: Secret text)
+- `POSTGRES_APP_PASSWORD` (type: Secret text, only needed when `RUN_POSTGRES=true`)
 
 The Terraform plan/apply stages also use `server_admin_login` to generate a hashed password and bootstrap the admin user via cloud-init.
 
@@ -106,6 +109,17 @@ The Post-Provision and Publish Inventory stages are skipped when Terraform repor
 - It runs on **all** servers in Terraform state by default. Set `POST_PROVISION_TARGETS` (comma-separated public IPs, e.g. `5.222.123.77`) to limit it. Always set it when older servers are NetBird-only (SSH on 2223), because the stage connects on port 22 and fails after 30 retries.
 - Steps run in this order and the script stops at the first failure (`set -e`): Zabbix, NetBird, Wazuh, Tenable, hardening.
 - `RUN_HARDENING` defaults to false. Turn it on only after the other agents are confirmed working.
+
+## 6b. PostgreSQL (optional)
+
+`RUN_POSTGRES=true` runs `install_postgres.sh` after Tenable and before hardening. Use it with `POST_PROVISION_TARGETS` set to the database server's IP.
+
+- Installs PostgreSQL 16 from the PGDG repo (Ubuntu 22.04 ships 14).
+- Creates the role and database from `POSTGRES_USER` / `POSTGRES_DB` (defaults `oneacrefind-user` / `oneacrefind-db`). Names with hyphens are quoted by the script.
+- Password comes from the Jenkins Secret text credential `POSTGRES_APP_PASSWORD`. Create it before the run. Avoid single quotes in the password (it is passed through a shell command).
+- Listens on localhost only, with `scram-sha-256`. Set `POSTGRES_ALLOWED_CIDR` (e.g. `100.115.0.0/16`) to also listen on the NetBird address and allow that range for the app database and user. NetBird must be enrolled first (run NetBird in the same or an earlier build).
+- Safe to re-run: it updates the role password and skips existing objects.
+- The password is visible in the Jenkins shell trace like the other keys; treat the build log as sensitive.
 
 ## 7. Hetzner project and shared state
 

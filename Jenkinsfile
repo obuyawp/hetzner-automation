@@ -18,6 +18,10 @@ pipeline {
         booleanParam(name: 'RUN_NETBIRD', defaultValue: true, description: 'Enroll server in NetBird')
         booleanParam(name: 'RUN_WAZUH', defaultValue: true, description: 'Install and configure Wazuh agent')
         booleanParam(name: 'RUN_TENABLE', defaultValue: true, description: 'Install and configure Tenable agent')
+        booleanParam(name: 'RUN_POSTGRES', defaultValue: false, description: 'Install PostgreSQL and create the app database/user (needs Jenkins credential POSTGRES_APP_PASSWORD)')
+        string(name: 'POSTGRES_DB', defaultValue: 'oneacrefind-db', description: 'Database name to create when RUN_POSTGRES is on')
+        string(name: 'POSTGRES_USER', defaultValue: 'oneacrefind-user', description: 'Database user to create when RUN_POSTGRES is on')
+        string(name: 'POSTGRES_ALLOWED_CIDR', defaultValue: '', description: 'Optional CIDR allowed to connect remotely (e.g. 100.115.0.0/16 for NetBird). Empty = local only.')
         booleanParam(name: 'RUN_HARDENING', defaultValue: false, description: 'Run CIS hardening script')
         booleanParam(name: 'FAIL_ON_INVENTORY_PUBLISH_ERROR', defaultValue: false, description: 'Fail pipeline when Google Sheet publish fails')
     }
@@ -188,11 +192,16 @@ EOF
                 }
             }
             steps {
-                withCredentials([
-                    usernamePassword(credentialsId: 'server_admin_login', usernameVariable: 'SSH_USER', passwordVariable: 'SSH_PASSWORD'),
-                    string(credentialsId: 'NETBIRD_SETUP_KEY', variable: 'NETBIRD_SETUP_KEY'),
-                    string(credentialsId: 'TENABLE_KEY', variable: 'TENABLE_KEY')
-                ]) {
+                script {
+                    def sshCreds = [
+                        usernamePassword(credentialsId: 'server_admin_login', usernameVariable: 'SSH_USER', passwordVariable: 'SSH_PASSWORD'),
+                        string(credentialsId: 'NETBIRD_SETUP_KEY', variable: 'NETBIRD_SETUP_KEY'),
+                        string(credentialsId: 'TENABLE_KEY', variable: 'TENABLE_KEY')
+                    ]
+                    if (params.RUN_POSTGRES) {
+                        sshCreds << string(credentialsId: 'POSTGRES_APP_PASSWORD', variable: 'POSTGRES_APP_PASSWORD')
+                    }
+                    withCredentials(sshCreds) {
                     sh '''
                         terraform output -raw server_public_ips_csv > server_ips.txt || true
                         SERVER_IPS="$(cat server_ips.txt)"
@@ -260,6 +269,11 @@ EOF
                               RUN_WAZUH=${RUN_WAZUH} \
                               RUN_TENABLE=${RUN_TENABLE} \
                               RUN_HARDENING=${RUN_HARDENING} \
+                              RUN_POSTGRES=${RUN_POSTGRES} \
+                              POSTGRES_DB='${POSTGRES_DB}' \
+                              POSTGRES_USER='${POSTGRES_USER}' \
+                              POSTGRES_ALLOWED_CIDR='${POSTGRES_ALLOWED_CIDR}' \
+                              POSTGRES_APP_PASSWORD='${POSTGRES_APP_PASSWORD:-}' \
                               NETBIRD_SETUP_KEY='${NETBIRD_SETUP_KEY}' \
                               TENABLE_KEY='${TENABLE_KEY}' \
                               /opt/hetzner-ops/run_post_provision.sh
@@ -267,6 +281,7 @@ EOF
                         done
                         IFS="$OLD_IFS"
                     '''
+                    }
                 }
             }
         }

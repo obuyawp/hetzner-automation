@@ -23,6 +23,10 @@ if [[ "${RUN_TENABLE:-false}" == "true" ]]; then
   "${SCRIPT_DIR}/install_tenable.sh"
 fi
 
+if [[ "${RUN_POSTGRES:-false}" == "true" ]]; then
+  "${SCRIPT_DIR}/install_postgres.sh"
+fi
+
 if [[ "${RUN_HARDENING:-false}" == "true" ]]; then
   "${SCRIPT_DIR}/run_hardening.sh"
 fi
