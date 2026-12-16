@@ -13,6 +13,7 @@ pipeline {
     parameters {
         booleanParam(name: 'RUN_POST_PROVISION', defaultValue: true, description: 'Run post-provision scripts on created servers over SSH')
         booleanParam(name: 'FORCE_POST_PROVISION', defaultValue: false, description: 'Run post-provision and inventory publish even when Terraform reports no changes (use to re-run on an existing server). Runs on ALL servers in state.')
+        string(name: 'POST_PROVISION_TARGETS', defaultValue: '', description: 'Optional comma-separated public IPs to limit post-provision to (e.g. 5.222.123.77). Empty = all servers in state.')
         booleanParam(name: 'RUN_ZABBIX', defaultValue: true, description: 'Configure Zabbix agent settings')
         booleanParam(name: 'RUN_NETBIRD', defaultValue: true, description: 'Enroll server in NetBird')
         booleanParam(name: 'RUN_WAZUH', defaultValue: true, description: 'Install and configure Wazuh agent')
@@ -217,6 +218,13 @@ EOF
                           HOST="$(echo "$HOST" | xargs)"
                           if [ -z "$HOST" ]; then
                             continue
+                          fi
+
+                          if [ -n "${POST_PROVISION_TARGETS:-}" ]; then
+                            case ",$(echo "$POST_PROVISION_TARGETS" | tr -d ' ')," in
+                              *",$HOST,"*) ;;
+                              *) echo "Skipping $HOST (not in POST_PROVISION_TARGETS)."; continue ;;
+                            esac
                           fi
 
                           echo "Waiting for SSH on $HOST ..."

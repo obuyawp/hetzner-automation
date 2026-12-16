@@ -103,7 +103,7 @@ The Terraform plan/apply stages also use `server_admin_login` to generate a hash
 The Post-Provision and Publish Inventory stages are skipped when Terraform reports "No changes detected", so a plain re-run does nothing for a server that already exists. To re-run them (for example after fixing an expired token):
 
 - Start the job with **`FORCE_POST_PROVISION = true`** and the `RUN_*` flags you want.
-- It runs on **all** servers in Terraform state, not just the newest one.
+- It runs on **all** servers in Terraform state by default. Set `POST_PROVISION_TARGETS` (comma-separated public IPs, e.g. `5.222.123.77`) to limit it. Always set it when older servers are NetBird-only (SSH on 2223), because the stage connects on port 22 and fails after 30 retries.
 - Steps run in this order and the script stops at the first failure (`set -e`): Zabbix, NetBird, Wazuh, Tenable, hardening.
 - `RUN_HARDENING` defaults to false. Turn it on only after the other agents are confirmed working.
 
@@ -166,4 +166,4 @@ Nothing in this repo uses the private network (post-provision connects over the 
 ### Other open items
 - Networks-general-prod is only partly configured: Zabbix agent installed, NetBird installed but not enrolled (`setup key is invalid`; renew the `NETBIRD_SETUP_KEY` credential), Wazuh, Tenable and hardening not run. Re-run with `FORCE_POST_PROVISION` once the key is fixed. Note that option runs on all servers in state.
 - The Zabbix script falls back to `zabbix-agent` 5.0.17 because `zabbix-agent2` is not in the Ubuntu repo. Confirm this version is acceptable.
-- Idea: an optional parameter to limit post-provision to specific IPs.
+- Done: `POST_PROVISION_TARGETS` limits post-provision to specific IPs.
