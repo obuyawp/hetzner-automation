@@ -2,10 +2,11 @@ environment = "dev"
 
 servers = {
   networks_general_prod = {
-    name      = "Networks-general-prod"
-    profile   = "cpx12"
-    location  = "hel1"
-    volume_gb = 0
+    name       = "Networks-general-prod"
+    profile    = "cpx12"
+    location   = "hel1"
+    private_ip = "10.0.1.1"
+    volume_gb  = 0
     labels = {
       team         = "networks"
       requested_by = "zach"
