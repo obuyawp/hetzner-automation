@@ -52,7 +52,6 @@ This output is posted by Jenkins to the Google Apps Script webhook.
 Scripts are in `scripts/ops/`:
 
 - `create_admin_user.sh`
-- `install_azure_deployment_agent.sh`
 - `configure_zabbix.sh`
 - `install_netbird.sh`
 - `install_wazuh.sh`
@@ -64,7 +63,7 @@ Scripts are in `scripts/ops/`:
 You can run all enabled operations:
 
 ```bash
-sudo RUN_AZURE_AGENT=true RUN_WAZUH=true RUN_TENABLE=true ./scripts/ops/run_post_provision.sh
+sudo RUN_WAZUH=true RUN_TENABLE=true ./scripts/ops/run_post_provision.sh
 ```
 
 Run only hardening:
@@ -78,7 +77,6 @@ sudo ./scripts/ops/run_hardening.sh
 Set secrets in Jenkins credentials or secure env injection:
 
 - `TF_VAR_hcloud_token`
-- `AZP_TOKEN`
 - `NETBIRD_SETUP_KEY`
 - `TENABLE_KEY`
 - `server_admin_login` (type: Username with password)
@@ -88,7 +86,6 @@ Set secrets in Jenkins credentials or secure env injection:
 The pipeline stage `Post-Provision Configure Servers` expects:
 
 - `server_admin_login` (type: Username with password)
-- `AZP_TOKEN` (type: Secret text, required when `RUN_AZURE_AGENT=true`)
 - `NETBIRD_SETUP_KEY` (type: Secret text)
 - `TENABLE_KEY` (type: Secret text)
 
@@ -107,9 +104,8 @@ The Post-Provision and Publish Inventory stages are skipped when Terraform repor
 
 - Start the job with **`FORCE_POST_PROVISION = true`** and the `RUN_*` flags you want.
 - It runs on **all** servers in Terraform state, not just the newest one.
-- Steps run in this order and the script stops at the first failure (`set -e`): Azure agent, Zabbix, NetBird, Wazuh, Tenable, hardening. Set `RUN_AZURE_AGENT = false` if you do not need the agent or the `AZP_TOKEN` has expired.
+- Steps run in this order and the script stops at the first failure (`set -e`): Zabbix, NetBird, Wazuh, Tenable, hardening.
 - `RUN_HARDENING` defaults to false. Turn it on only after the other agents are confirmed working.
-- If the Azure agent install failed part-way, remove `/home/<admin>/azagent` on the server before retrying it.
 
 ## 7. Hetzner project and shared state
 
@@ -169,6 +165,5 @@ Nothing in this repo uses the private network (post-provision connects over the 
 
 ### Other open items
 - Networks-general-prod is only partly configured: Zabbix agent installed, NetBird installed but not enrolled (`setup key is invalid`; renew the `NETBIRD_SETUP_KEY` credential), Wazuh, Tenable and hardening not run. Re-run with `FORCE_POST_PROVISION` once the key is fixed. Note that option runs on all servers in state.
-- The `AZP_TOKEN` credential has expired. Renew it before using `RUN_AZURE_AGENT`.
 - The Zabbix script falls back to `zabbix-agent` 5.0.17 because `zabbix-agent2` is not in the Ubuntu repo. Confirm this version is acceptable.
 - Idea: an optional parameter to limit post-provision to specific IPs.

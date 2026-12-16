@@ -13,7 +13,6 @@ pipeline {
     parameters {
         booleanParam(name: 'RUN_POST_PROVISION', defaultValue: true, description: 'Run post-provision scripts on created servers over SSH')
         booleanParam(name: 'FORCE_POST_PROVISION', defaultValue: false, description: 'Run post-provision and inventory publish even when Terraform reports no changes (use to re-run on an existing server). Runs on ALL servers in state.')
-        booleanParam(name: 'RUN_AZURE_AGENT', defaultValue: false, description: 'Run Azure deployment agent setup command')
         booleanParam(name: 'RUN_ZABBIX', defaultValue: true, description: 'Configure Zabbix agent settings')
         booleanParam(name: 'RUN_NETBIRD', defaultValue: true, description: 'Enroll server in NetBird')
         booleanParam(name: 'RUN_WAZUH', defaultValue: true, description: 'Install and configure Wazuh agent')
@@ -190,7 +189,6 @@ EOF
             steps {
                 withCredentials([
                     usernamePassword(credentialsId: 'server_admin_login', usernameVariable: 'SSH_USER', passwordVariable: 'SSH_PASSWORD'),
-                    string(credentialsId: 'AZP_TOKEN', variable: 'AZP_TOKEN'),
                     string(credentialsId: 'NETBIRD_SETUP_KEY', variable: 'NETBIRD_SETUP_KEY'),
                     string(credentialsId: 'TENABLE_KEY', variable: 'TENABLE_KEY')
                 ]) {
@@ -249,13 +247,11 @@ EOF
                             sudo cp /tmp/hetzner-ops/*.sh /opt/hetzner-ops/
                             sudo chmod +x /opt/hetzner-ops/*.sh
                             sudo RUN_CREATE_USER=false \
-                              RUN_AZURE_AGENT=${RUN_AZURE_AGENT} \
                               RUN_ZABBIX=${RUN_ZABBIX} \
                               RUN_NETBIRD=${RUN_NETBIRD} \
                               RUN_WAZUH=${RUN_WAZUH} \
                               RUN_TENABLE=${RUN_TENABLE} \
                               RUN_HARDENING=${RUN_HARDENING} \
-                              AZP_TOKEN='${AZP_TOKEN}' \
                               NETBIRD_SETUP_KEY='${NETBIRD_SETUP_KEY}' \
                               TENABLE_KEY='${TENABLE_KEY}' \
                               /opt/hetzner-ops/run_post_provision.sh
