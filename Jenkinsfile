@@ -1,10 +1,29 @@
 pipeline {
     agent {
-        docker { 
-            // Pinned by tag and digest (multi-arch manifest list). Do not use :latest.
+        kubernetes {
+            // Jenkins builds run as Kubernetes pods (no Docker on the agent), so Terraform runs
+            // as a container in the pod. Image is pinned by tag and digest. Do not use :latest.
             // To upgrade: pick a new tag on Docker Hub, copy its digest, test with a plan first.
-            image 'hashicorp/terraform:1.16.0@sha256:64360659224d6cbeb099eeed61aa66a80e02c18ba08c0243bd905165b47b088e'
-            args "-u root --entrypoint=''"
+            defaultContainer 'terraform'
+            yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+  - name: terraform
+    image: hashicorp/terraform:1.16.0@sha256:64360659224d6cbeb099eeed61aa66a80e02c18ba08c0243bd905165b47b088e
+    command: ["cat"]
+    tty: true
+    securityContext:
+      runAsUser: 0
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+'''
         }
     }
 
@@ -280,7 +299,7 @@ EOF
         always {
             sh 'rm -rf .terraform*'
             sh 'rm -f plan_output.txt server_ips.txt dynamic_admin.auto.tfvars.json'
-            cleanWs()
+            deleteDir()
         }
         success {
             slackSend(channel: env.SLACK_CHANNEL, color: 'good',

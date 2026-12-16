@@ -122,7 +122,8 @@ The Post-Provision stage is skipped when Terraform reports "No changes detected"
 
 ## 7a. Pinned tooling (HashiCorp incident HCSEC-2026-64)
 
-- The Jenkins agent image is pinned by tag and digest in the `Jenkinsfile` (`hashicorp/terraform:1.16.0@sha256:...`). Never use `:latest`.
+- Jenkins runs on Kubernetes (agent pods have no Docker). Terraform runs as a container in the pod spec at the top of the `Jenkinsfile`, pinned by tag and digest (`hashicorp/terraform:1.16.0@sha256:...`). Never use `:latest`.
+- Required Jenkins plugins: Kubernetes, Git, Credentials Binding, Slack Notification (`slackSend` is used for approvals and results). `cleanWs` is not used, so Workspace Cleanup is not needed.
 - `.terraform.lock.hcl` pins the `hetznercloud/hcloud` provider to 1.66.0 with checksums for linux amd64/arm64 and macOS arm64. Commit it; do not delete it.
 - Upgrading Terraform or the provider is a deliberate change: pick the new version, update the digest or run `terraform providers lock`, and test with a plan that you reject.
 - HCP Terraform was suspended 2026-12-09 and restored 2026-12-15 after unauthorized access. HashiCorp reports that published releases and container images were verified as authentic, and that auto-apply was switched off on all workspaces. After the incident: rotate the `hcp-terraform-token` credential, check the HCP audit trail (extended retention ends 2026-12-28), and check for a direct notice from HashiCorp.
