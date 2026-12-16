@@ -120,6 +120,13 @@ The Post-Provision stage is skipped when Terraform reports "No changes detected"
 - Branch `dev` is the working branch. `main` is an old layout (`server_list`, no ops scripts or profile catalog); do not use it as a reference.
 - To deploy into a different Hetzner project you need its own API token, its own Jenkins credential and its own HCP workspace. Swapping the token inside the existing workspace would make Terraform look for network `12013423` in the new project and lose track of the ITO-TRAINING one.
 
+## 7a. Pinned tooling (HashiCorp incident HCSEC-2026-64)
+
+- The Jenkins agent image is pinned by tag and digest in the `Jenkinsfile` (`hashicorp/terraform:1.16.0@sha256:...`). Never use `:latest`.
+- `.terraform.lock.hcl` pins the `hetznercloud/hcloud` provider to 1.66.0 with checksums for linux amd64/arm64 and macOS arm64. Commit it; do not delete it.
+- Upgrading Terraform or the provider is a deliberate change: pick the new version, update the digest or run `terraform providers lock`, and test with a plan that you reject.
+- HCP Terraform was suspended 2026-12-09 and restored 2026-12-15 after unauthorized access. HashiCorp reports that published releases and container images were verified as authentic, and that auto-apply was switched off on all workspaces. After the incident: rotate the `hcp-terraform-token` credential, check the HCP audit trail (extended retention ends 2026-12-28), and check for a direct notice from HashiCorp.
+
 ## 8. Profile catalog notes
 
 - `server_profiles.auto.tfvars.json` drives both validation and the Slack cost estimate, so keep prices current.

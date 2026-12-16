@@ -1,7 +1,9 @@
 pipeline {
     agent {
         docker { 
-            image 'hashicorp/terraform:latest' 
+            // Pinned by tag and digest (multi-arch manifest list). Do not use :latest.
+            // To upgrade: pick a new tag on Docker Hub, copy its digest, test with a plan first.
+            image 'hashicorp/terraform:1.16.0@sha256:64360659224d6cbeb099eeed61aa66a80e02c18ba08c0243bd905165b47b088e'
             args "-u root --entrypoint=''"
         }
     }
