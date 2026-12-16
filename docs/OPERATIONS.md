@@ -10,7 +10,6 @@ servers = {
     name       = "prod-dataiku-server"
     profile    = "ccx23"
     location   = "hel1"
-    private_ip = "10.0.1.5"
     volume_gb  = 100
     labels = {
       app = "dataiku"
@@ -56,7 +55,7 @@ Scripts are in `scripts/ops/`:
 - `install_netbird.sh`
 - `install_wazuh.sh`
 - `install_tenable.sh`
-- `install_postgres.sh`
+- `secure_access.sh`
 - `run_hardening.sh`
 - `run_post_provision.sh`
 - `CIS_Ubuntu_Hardening_Benchmarks.sh` (paste your full hardening script here)
@@ -80,7 +79,6 @@ Set secrets in Jenkins credentials or secure env injection:
 - `TF_VAR_hcloud_token`
 - `NETBIRD_SETUP_KEY`
 - `TENABLE_KEY`
-- `POSTGRES_APP_PASSWORD` (only when `RUN_POSTGRES=true`)
 - `server_admin_login` (type: Username with password)
 
 ## 5. Jenkins credential IDs for post-provision stage
@@ -90,7 +88,6 @@ The pipeline stage `Post-Provision Configure Servers` expects:
 - `server_admin_login` (type: Username with password)
 - `NETBIRD_SETUP_KEY` (type: Secret text)
 - `TENABLE_KEY` (type: Secret text)
-- `POSTGRES_APP_PASSWORD` (type: Secret text, only needed when `RUN_POSTGRES=true`)
 
 The Terraform plan/apply stages also use `server_admin_login` to generate a hashed password and bootstrap the admin user via cloud-init.
 
@@ -110,16 +107,9 @@ The Post-Provision and Publish Inventory stages are skipped when Terraform repor
 - Steps run in this order and the script stops at the first failure (`set -e`): Zabbix, NetBird, Wazuh, Tenable, hardening.
 - `RUN_HARDENING` defaults to false. Turn it on only after the other agents are confirmed working.
 
-## 6b. PostgreSQL (optional)
+## 6b. Access baseline (NetBird-only SSH, no root login)
 
-`RUN_POSTGRES=true` runs `install_postgres.sh` after Tenable and before hardening. Use it with `POST_PROVISION_TARGETS` set to the database server's IP.
-
-- Installs PostgreSQL 16 from the PGDG repo (Ubuntu 22.04 ships 14).
-- Creates the role and database from `POSTGRES_USER` / `POSTGRES_DB` (defaults `oneacrefind-user` / `oneacrefind-db`). Names with hyphens are quoted by the script.
-- Password comes from the Jenkins Secret text credential `POSTGRES_APP_PASSWORD`. Create it before the run. Avoid single quotes in the password (it is passed through a shell command).
-- Listens on localhost only, with `scram-sha-256`. Set `POSTGRES_ALLOWED_CIDR` (e.g. `100.115.0.0/16`) to also listen on the NetBird address and allow that range for the app database and user. NetBird must be enrolled first (run NetBird in the same or an earlier build).
-- Safe to re-run: it updates the role password and skips existing objects.
-- The password is visible in the Jenkins shell trace like the other keys; treat the build log as sensitive.
+`RUN_SECURE_ACCESS` (default true) runs `secure_access.sh` after NetBird: it disables root SSH login and restricts SSH to NetBird. Jenkins can no longer SSH to the server afterwards, so set `POST_PROVISION_TARGETS` on later runs. Full details, consequences and undo steps: [SECURITY_BASELINE.md](SECURITY_BASELINE.md).
 
 ## 7. Hetzner project and shared state
 
@@ -175,9 +165,8 @@ Nothing in this repo uses the private network (post-provision connects over the 
 ### When dropping private networking
 1. Remove the `dynamic "network"` block from `hcloud_server.nodes` and the `depends_on` on the subnet, and remove `private_ip` from the `servers` variable. This detaches existing servers (one in-place change each).
 2. Only after no server is attached, remove `hcloud_network.automation` and `hcloud_network_subnet.automation_subnet` plus the `network_cidr`, `subnet_cidr` and `network_zone` variables. This destroys network `12013423` in ITO-TRAINING. Confirm nothing else in that project uses it first.
-3. Remove `private_ip` from the inventory output and the example in section 1.
+3. Remove `private_ip` from the inventory output.
 
 ### Other open items
-- Networks-general-prod is only partly configured: Zabbix agent installed, NetBird installed but not enrolled (`setup key is invalid`; renew the `NETBIRD_SETUP_KEY` credential), Wazuh, Tenable and hardening not run. Re-run with `FORCE_POST_PROVISION` once the key is fixed. Note that option runs on all servers in state.
 - The Zabbix script falls back to `zabbix-agent` 5.0.17 because `zabbix-agent2` is not in the Ubuntu repo. Confirm this version is acceptable.
 - Done: `POST_PROVISION_TARGETS` limits post-provision to specific IPs.
