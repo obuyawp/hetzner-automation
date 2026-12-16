@@ -44,7 +44,7 @@ After `terraform apply`, run:
 terraform output -json inventory_servers
 ```
 
-This output is posted by Jenkins to the Google Apps Script webhook.
+Jenkins no longer publishes this anywhere; run the command by hand when you need the inventory.
 
 ## 3. Operations scripts
 
@@ -96,11 +96,10 @@ The Terraform plan/apply stages also use `server_admin_login` to generate a hash
 1. Terraform plan
 2. Terraform apply
 3. Post-provision over SSH (optional via Jenkins boolean parameters)
-4. Publish inventory to Google Sheet webhook
 
 ## 6a. Re-running post-provision on an existing server
 
-The Post-Provision and Publish Inventory stages are skipped when Terraform reports "No changes detected", so a plain re-run does nothing for a server that already exists. To re-run them (for example after fixing an expired token):
+The Post-Provision stage is skipped when Terraform reports "No changes detected", so a plain re-run does nothing for a server that already exists. To re-run them (for example after fixing an expired token):
 
 - Start the job with **`FORCE_POST_PROVISION = true`** and the `RUN_*` flags you want.
 - It runs on **all** servers in Terraform state by default. Set `POST_PROVISION_TARGETS` (comma-separated public IPs, e.g. `5.222.123.77`) to limit it. Always set it when older servers are NetBird-only (SSH on 2223), because the stage connects on port 22 and fails after 30 retries.

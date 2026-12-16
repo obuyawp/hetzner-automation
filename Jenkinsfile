@@ -12,7 +12,7 @@ pipeline {
 
     parameters {
         booleanParam(name: 'RUN_POST_PROVISION', defaultValue: true, description: 'Run post-provision scripts on created servers over SSH')
-        booleanParam(name: 'FORCE_POST_PROVISION', defaultValue: false, description: 'Run post-provision and inventory publish even when Terraform reports no changes (use to re-run on an existing server). Runs on ALL servers in state.')
+        booleanParam(name: 'FORCE_POST_PROVISION', defaultValue: false, description: 'Run post-provision even when Terraform reports no changes (use to re-run on an existing server). Runs on ALL servers in state.')
         string(name: 'POST_PROVISION_TARGETS', defaultValue: '', description: 'Optional comma-separated public IPs to limit post-provision to (e.g. 5.222.123.77). Empty = all servers in state.')
         booleanParam(name: 'RUN_ZABBIX', defaultValue: true, description: 'Configure Zabbix agent settings')
         booleanParam(name: 'RUN_NETBIRD', defaultValue: true, description: 'Enroll server in NetBird')
@@ -21,13 +21,11 @@ pipeline {
         booleanParam(name: 'RUN_SECURE_ACCESS', defaultValue: true, description: 'Restrict SSH to NetBird (TCP wrappers) and disable root SSH login. Requires NetBird enrolled first. Jenkins can no longer SSH to the server afterwards.')
         string(name: 'SSH_EXTRA_ALLOWED', defaultValue: '', description: 'Optional extra IPs/CIDRs (space separated) allowed to SSH in addition to NetBird')
         booleanParam(name: 'RUN_HARDENING', defaultValue: false, description: 'Run CIS hardening script')
-        booleanParam(name: 'FAIL_ON_INVENTORY_PUBLISH_ERROR', defaultValue: false, description: 'Fail pipeline when Google Sheet publish fails')
     }
 
     environment {
         TF_TOKEN_app_terraform_io = credentials('hcp-terraform-token')
         TF_VAR_hcloud_token       = credentials('hcloud_token')
-        GOOGLE_SHEET_WEBHOOK_URL  = 'https://script.google.com/macros/s/AKfycbyEBEyAv5ep7pjVVQgnS5FiKOwN3jzsGjwRsIcZuMKiWIjgSUKDeIYVYiFv090D33Q/exec'
         SLACK_CHANNEL             = 'C0ACD830SBC'
     }
 
@@ -274,74 +272,12 @@ EOF
                 }
             }
         }
-
-        stage('Publish Inventory to Google Sheet') {
-            when {
-                anyOf {
-                    expression { return params.FORCE_POST_PROVISION }
-                    not { equals expected: 'No changes detected', actual: env.TF_SUMMARY }
-                }
-            }
-            steps {
-                withCredentials([
-                    string(credentialsId: 'GOOGLE_SHEET_SECRET', variable: 'GOOGLE_SHEET_SECRET')
-                ]) {
-                    sh '''
-                        if [ -z "${GOOGLE_SHEET_WEBHOOK_URL:-}" ]; then
-                          echo "GOOGLE_SHEET_WEBHOOK_URL is not set. Skipping inventory publish."
-                          exit 0
-                        fi
-
-                        if [ -z "${GOOGLE_SHEET_SECRET:-}" ]; then
-                          echo "GOOGLE_SHEET_SECRET credential is empty or missing." >&2
-                          if [ "${FAIL_ON_INVENTORY_PUBLISH_ERROR:-false}" = "true" ]; then
-                            exit 1
-                          fi
-                          echo "Continuing because FAIL_ON_INVENTORY_PUBLISH_ERROR=false."
-                          exit 0
-                        fi
-
-                        if ! command -v curl >/dev/null 2>&1; then
-                          if command -v apk >/dev/null 2>&1; then
-                            apk add --no-cache curl
-                          elif command -v apt-get >/dev/null 2>&1; then
-                            apt-get update && apt-get install -y curl
-                          else
-                            echo "Cannot install curl in this build container."
-                            exit 1
-                          fi
-                        fi
-
-                        terraform output -json inventory_servers > inventory_servers.json || echo '[]' > inventory_servers.json
-                        SERVERS_JSON=$(cat inventory_servers.json)
-                        cat > inventory_payload.json <<EOF
-{"secret":"${GOOGLE_SHEET_SECRET}","servers": ${SERVERS_JSON}}
-EOF
-
-                        HTTP_CODE="$(curl -sS -L --max-redirs 5 -o webhook_response.txt -w "%{http_code}" "$GOOGLE_SHEET_WEBHOOK_URL" \
-                          -H "Content-Type: application/json" \
-                          --data @inventory_payload.json || true)"
-
-                        if [[ "$HTTP_CODE" =~ ^2[0-9][0-9]$ ]] && grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' webhook_response.txt; then
-                          echo "Inventory published successfully (HTTP $HTTP_CODE)."
-                        else
-                          echo "Inventory publish failed (HTTP $HTTP_CODE)." >&2
-                          sed -n '1,40p' webhook_response.txt || true
-                          if [ "${FAIL_ON_INVENTORY_PUBLISH_ERROR:-false}" = "true" ]; then
-                            exit 1
-                          fi
-                          echo "Continuing because FAIL_ON_INVENTORY_PUBLISH_ERROR=false."
-                        fi
-                    '''
-                }
-            }
-        }
     }
 
     post {
         always {
             sh 'rm -rf .terraform*'
-            sh 'rm -f plan_output.txt inventory_servers.json inventory_payload.json server_ips.txt dynamic_admin.auto.tfvars.json webhook_response.txt'
+            sh 'rm -f plan_output.txt server_ips.txt dynamic_admin.auto.tfvars.json'
             cleanWs()
         }
         success {
